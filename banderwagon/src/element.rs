@@ -103,6 +103,37 @@ impl Element {
         Some(element)
     }
 
+    pub fn batch_from_bytes(bytes: &[u8]) -> Option<Vec<Element>> {
+        let n_elements = 1 + (bytes.len() - 1) / Self::compressed_serialized_size();
+        let mut xs = Vec::with_capacity(n_elements);
+        for chunk in bytes.chunks(Self::compressed_serialized_size()) {
+            // Switch from big endian to little endian, as arkworks library uses little endian
+            let mut chunked_bytes = chunk.to_vec();
+            chunked_bytes.reverse();
+            let x: Fq = Fq::deserialize_compressed(&chunked_bytes[..]).ok()?;
+            xs.push(x);
+        }
+
+        // Get points in the group, but possibly not in the prime subgroup
+        let points = Self::batch_get_point_from_x(&xs);
+        let mut elements = Vec::with_capacity(n_elements);
+
+        for point in points {
+            let point = point?; // Short-circuits if point is None
+            let element = Element(EdwardsProjective::new_unchecked(
+                point.x,
+                point.y,
+                point.x * point.y,
+                Fq::one(),
+            ));
+            if !element.subgroup_check() {
+                return None; // Short-circuit on failed subgroup check
+            }
+            elements.push(element);
+        }
+        Some(elements)
+    }
+
     pub const fn compressed_serialized_size() -> usize {
         32
     }
@@ -123,6 +154,36 @@ impl Element {
         let y = if is_largest && choose_largest { y } else { -y };
 
         Some(EdwardsAffine::new_unchecked(x, y))
+    }
+
+    pub fn batch_get_point_from_x(xs: &[Fq]) -> Vec<Option<EdwardsAffine>> {
+        let mut ys_squared = Vec::with_capacity(xs.len());
+
+        for x in xs {
+            // y^2 = dx^2 - 1
+            ys_squared.push(BandersnatchConfig::COEFF_D * x.square() - Fq::one());
+        }
+
+        // y^2 = 1 / (dx^2 - 1)
+        batch_inversion(&mut ys_squared);
+
+        for (x, y_squared) in xs.iter().zip(ys_squared.iter_mut()) {
+            *y_squared *= BandersnatchConfig::COEFF_A * x.square() - Fq::one();
+        }
+
+        let mut elements = Vec::with_capacity(xs.len());
+        for (x, y_squared) in xs.iter().zip(ys_squared.iter()) {
+            match y_squared.sqrt() {
+                Some(mut y) => {
+                    if !is_positive(y) {
+                        y = -y;
+                    }
+                    elements.push(Some(EdwardsAffine::new_unchecked(*x, y)));
+                }
+                None => elements.push(None),
+            }
+        }
+        elements
     }
 
     fn map_to_field(&self) -> Fq {
@@ -248,6 +309,27 @@ mod tests {
         for i in 0..10 {
             let expected_i = points[i].map_to_scalar_field();
             assert_eq!(expected_i, got[i]);
+        }
+    }
+
+    #[test]
+    fn from_batch_from_bytes() {
+        let mut points = Vec::new();
+        for i in 0..10 {
+            points.push(Element::prime_subgroup_generator() * Fr::from(i));
+        }
+        let mut compressed = [0u8; 320];
+        for (i, point) in points.clone().into_iter().enumerate() {
+            let bytes = point.to_bytes();
+            let start_index = i * 32;
+            let end_index = start_index + 32;
+            compressed[start_index..end_index].copy_from_slice(&bytes);
+        }
+
+        let got = Element::batch_from_bytes(&compressed).unwrap();
+
+        for i in 0..10 {
+            assert_eq!(points[i], got[i]);
         }
     }
 }

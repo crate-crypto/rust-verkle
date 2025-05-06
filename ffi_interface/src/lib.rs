@@ -4,7 +4,8 @@ pub mod serialization;
 // TODO: we ideally don't want to export these.
 // - deserialize_update_commitment_sparse should not be exported and is an abstraction leak
 pub use serialization::{
-    deserialize_commitment, deserialize_update_commitment_sparse, serialize_commitment,
+    batch_deserialize_commitment, deserialize_commitment, deserialize_update_commitment_sparse,
+    serialize_commitment,
 };
 
 use banderwagon::Element;
@@ -59,6 +60,9 @@ impl Context {
 
 /// A serialized uncompressed group element
 pub type CommitmentBytes = [u8; 64];
+
+/// A serialized compressed group element
+pub type CommitmentCompressedBytes = [u8; 32];
 
 /// A serialized scalar field element
 pub type ScalarBytes = [u8; 32];

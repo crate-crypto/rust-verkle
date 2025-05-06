@@ -57,6 +57,22 @@ JNIEXPORT jbyteArray JNICALL Java_verkle_cryptography_LibIpaMultipoint_compressM
 
 /*
  * Class:     verkle_cryptography_LibIpaMultipoint
+ * Method:    uncompress
+ * Signature: ([B)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_verkle_cryptography_LibIpaMultipoint_uncompress
+  (JNIEnv *, jclass, jbyteArray);
+
+/*
+ * Class:     verkle_cryptography_LibIpaMultipoint
+ * Method:    uncompressMany
+ * Signature: ([B)[B
+ */
+JNIEXPORT jbyteArray JNICALL Java_verkle_cryptography_LibIpaMultipoint_uncompressMany
+  (JNIEnv *, jclass, jbyteArray);
+
+/*
+ * Class:     verkle_cryptography_LibIpaMultipoint
  * Method:    hash
  * Signature: ([B)[B
  */

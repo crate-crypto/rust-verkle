@@ -11,7 +11,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 mod parsers;
-use parsers::{parse_commitment, parse_commitments, parse_indices, parse_scalars};
+use parsers::{
+    parse_commitment, parse_commitments, parse_compressed_commitment, parse_compressed_commitments,
+    parse_indices, parse_scalars,
+};
 
 mod utils;
 use utils::{
@@ -217,6 +220,47 @@ pub extern "system" fn Java_verkle_cryptography_LibIpaMultipoint_compress<'local
 }
 
 #[no_mangle]
+pub extern "system" fn Java_verkle_cryptography_LibIpaMultipoint_uncompress<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'_>,
+    commitment: JByteArray,
+) -> JByteArray<'local> {
+    let compressed = match parse_compressed_commitment(&env, commitment) {
+        Ok(v) => v,
+        Err(e) => {
+            env.throw_new("java/lang/IllegalArgumentException", e)
+                .expect("Failed to throw exception for commit inputs.");
+            return JByteArray::default();
+        }
+    };
+    let commitment = match ffi_interface::deserialize_commitment(compressed) {
+        Ok(v) => v,
+        Err(e) => {
+            let error_message = format!(
+                "Invalid compressed commitment input. Couldn't convert to a correct subgroup element: {:?}",
+                e
+            );
+            env.throw_new("java/lang/IllegalArgumentException", error_message)
+                .expect("Failed to throw exception for compressed commitment input.");
+            return JByteArray::default();
+        }
+    };
+    let result = match env.byte_array_from_slice(&commitment) {
+        Ok(s) => s,
+        Err(e) => {
+            let error_message = format!(
+                "Invalid commitment output. Couldn't convert to byte array: {:?}",
+                e
+            );
+            env.throw_new("java/lang/IllegalArgumentException", &error_message)
+                .expect("Couldn't convert to byte array");
+            return JByteArray::default();
+        }
+    };
+    result
+}
+
+#[no_mangle]
 pub extern "system" fn Java_verkle_cryptography_LibIpaMultipoint_compressMany<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'_>,
@@ -235,6 +279,46 @@ pub extern "system" fn Java_verkle_cryptography_LibIpaMultipoint_compressMany<'l
         .flat_map(|x| ffi_interface::serialize_commitment(x.try_into().unwrap()))
         .collect();
     let result = match env.byte_array_from_slice(&compressed) {
+        Ok(s) => s,
+        Err(e) => {
+            let error_message = format!(
+                "Invalid commitment output. Couldn't convert to byte array: {:?}",
+                e
+            );
+            env.throw_new("java/lang/IllegalArgumentException", &error_message)
+                .expect("Couldn't convert to byte array");
+            return JByteArray::default();
+        }
+    };
+    result
+}
+
+#[no_mangle]
+pub extern "system" fn Java_verkle_cryptography_LibIpaMultipoint_uncompressMany<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'_>,
+    commitments: JByteArray,
+) -> JByteArray<'local> {
+    let compressed = match parse_compressed_commitments(&env, commitments) {
+        Ok(v) => v,
+        Err(e) => {
+            env.throw_new("java/lang/IllegalArgumentException", e)
+                .expect("Failed to throw exception for commit inputs.");
+            return JByteArray::default();
+        }
+    };
+    let commitments: Vec<u8> = match ffi_interface::batch_deserialize_commitment(&compressed) {
+        Ok(v) => v.into_iter().flat_map(|array| array.into_iter()).collect(),
+        Err(_e) => {
+            env.throw_new(
+                "java/lang/IllegalArgumentException",
+                "Could not deserialize commitments",
+            )
+            .expect("Failed to throw exception for commit inputs.");
+            return JByteArray::default();
+        }
+    };
+    let result = match env.byte_array_from_slice(&commitments) {
         Ok(s) => s,
         Err(e) => {
             let error_message = format!(

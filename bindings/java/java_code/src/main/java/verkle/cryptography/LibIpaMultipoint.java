@@ -100,6 +100,27 @@ public class LibIpaMultipoint {
   public static native byte[] compressMany(byte[] commitments);
 
   /**
+   * Uncompresses a compressed commitment.
+   *
+   * <p>Converts a serialised commitment from compressed to uncompressed form.
+   *
+   * @param commitment compressed serialised commitment.
+   * @return uncompressed serialised commitment.
+   */
+  public static native byte[] uncompress(byte[] commitment);
+
+  /**
+   * UnCompresses many compressed commitments.
+   *
+   * <p>Converts serialised commitment from compressed to uncompressed form. The vectorised version
+   * is highly optimised, making use of Montgoméry's batch inversion trick.
+   *
+   * @param commitments uncompressed serialised commitments.
+   * @return compressed serialised commitments.
+   */
+  public static native byte[] uncompressMany(byte[] commitments);
+
+  /**
    * Convert a commitment to its corresponding scalar.
    *
    * @param commitment uncompressed serialised commitment

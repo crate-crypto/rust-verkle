@@ -80,6 +80,45 @@ public class LibIpaMultipointTest {
   }
 
   @Test
+  public void testCompressRoundTrip() {
+    // uncompress(compress(x)) might not give the same representation as the original x.
+    // So to test, we compress again. We could have hashed it too.
+    Bytes input =
+        Bytes.fromHexString(
+            "0x0128b513cfb016d3d836b5fa4a8a1260395d4ca831d65027aa74b832d92e0d6d9beb8d5e42b78b99e4eb233e7eca6276c6f4bd235b35c091546e2a2119bc1455");
+    Bytes expected = Bytes.wrap(LibIpaMultipoint.compress(input.toArray()));
+    Bytes result =
+        Bytes.wrap(LibIpaMultipoint.compress(LibIpaMultipoint.uncompress(expected.toArray())));
+    assertThat(result).isEqualTo(expected);
+  }
+
+  @Test
+  public void testUncompressRoundTrip() {
+    Bytes32 expected =
+        Bytes32.fromHexString("0x3337896554fd3960bef9a4d0ff658ee8ee470cf9ca88a3c807cbe128536c5c05");
+    Bytes32 result =
+        Bytes32.wrap(LibIpaMultipoint.compress(LibIpaMultipoint.uncompress(expected.toArray())));
+    assertThat(result).isEqualTo(expected);
+  }
+
+  @Test
+  public void testCompressManyRoundTrip() {
+    Bytes first = Bytes.fromHexString(
+            "0x0c7f8df856f6860c9f2c6cb0f86c10228e511cca1c4a08263189d629940cb189706cbaa63c436901b6355e10a524337d97688fa5b0cf6b2b91b98e654547f728").reverse();
+    Bytes input = Bytes.concatenate(
+        Bytes.fromHexString(
+            "0x0c7f8df856f6860c9f2c6cb0f86c10228e511cca1c4a08263189d629940cb189706cbaa63c436901b6355e10a524337d97688fa5b0cf6b2b91b98e654547f728").reverse(),
+        Bytes.fromHexString(
+            "0x0128b513cfb016d3d836b5fa4a8a1260395d4ca831d65027aa74b832d92e0d6d9beb8d5e42b78b99e4eb233e7eca6276c6f4bd235b35c091546e2a2119bc1455"),
+        Bytes.fromHexString(
+            "0x0128b513cfb016d3d836b5fa4a8a1260395d4ca831d65027aa74b832d92e0d6d9beb8d5e42b78b99e4eb233e7eca6276c6f4bd235b35c091546e2a2119bc1455"));
+    byte[] compressed = LibIpaMultipoint.compressMany(input.toArray());
+    Bytes result = Bytes.wrap(LibIpaMultipoint.compressMany(LibIpaMultipoint.uncompressMany(compressed)));
+
+    assertThat(result).isEqualTo(Bytes.wrap(compressed));
+  }
+
+  @Test
   public void testUpdateCommitmentSparseIdentityCommitment() {
     // Numbers and result is taken from:
     // https://github.com/crate-crypto/rust-verkle/blob/bb5af2f2fe9788d49d2896b9614a3125f8227818/ffi_interface/src/lib.rs#L576
