@@ -80,6 +80,20 @@ pub fn deserialize_commitment(serialized_commitment: [u8; 32]) -> Result<Commitm
     })?;
     Ok(element.to_bytes_uncompressed())
 }
+pub fn batch_deserialize_commitment(
+    serialized_commitments: &[u8],
+) -> Result<Vec<CommitmentBytes>, Error> {
+    let elements = Element::batch_from_bytes(&serialized_commitments).ok_or_else(|| {
+        Error::CouldNotDeserializeCommitment {
+            bytes: serialized_commitments.to_vec(),
+        }
+    })?;
+    let commitments = elements
+        .into_iter()
+        .map(|element| element.to_bytes_uncompressed())
+        .collect::<Vec<_>>();
+    Ok(commitments)
+}
 
 #[must_use]
 pub fn deserialize_proof_query(bytes: &[u8]) -> ProverQuery {
